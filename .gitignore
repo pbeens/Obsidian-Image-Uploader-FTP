@@ -1,0 +1,81 @@
+# --- Node / package managers ---
+node_modules/
+# If you use pnpm/yarn, keep their lockfiles; don't ignore them.
+
+# --- Build outputs (Obsidian plugin bundle) ---
+# Commit TS/TSX sources only; build artifacts are generated for releases.
+main.js
+manifest.json
+styles.css
+dist/
+build/
+.esbuild/
+.vite/
+.cache/
+.parcel-cache/
+
+# --- Logs / diagnostics ---
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+report.*.json
+
+# --- Env / secrets ---
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# --- Tests / coverage ---
+coverage/
+.nyc_output/
+
+# --- IDE / editor junk ---
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw*
+
+# --- OS junk (macOS, Windows) ---
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+.com.apple.timemachine.donotpresent
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# --- Obsidian vault artifacts (if you keep a sample vault in the repo) ---
+.obsidian/
+.obsidian/workspace*
+.obsidian/cache/
+.obsidian/plugins/**/data.json
+.obsidian/plugins/**/node_modules/
+.obsidian/plugins/**/main.js
+.obsidian/plugins/**/manifest.json
+.obsidian/plugins/**/styles.css
+
+# --- Misc / safety ---
+*.tmp
+*.temp
+*.bak
+*.orig
+*.map
+*.zip

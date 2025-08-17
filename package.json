@@ -1,0 +1,25 @@
+{
+  "name": "obsidian-image-uploader-ftp",
+  "version": "0.1.0",
+  "description": "Obsidian plugin: upload /Images via SFTP/FTPS and rewrite links to HTTPS.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "esbuild src/main.ts --bundle --outfile=main.js --format=cjs --platform=node --external:obsidian --external:electron --watch",
+    "build": "esbuild src/main.ts --bundle --outfile=main.js --format=cjs --platform=node --external:obsidian --external:electron"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "builtin-modules": "^5.0.0",
+    "esbuild": "^0.21.5",
+    "esbuild-plugin-copy": "^2.1.1",
+    "typescript": "^5.5.4"
+  },
+  "dependencies": {
+    "basic-ftp": "^5.0.5",
+    "ssh2-sftp-client": "^10.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
