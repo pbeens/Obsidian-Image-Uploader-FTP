@@ -1,54 +1,110 @@
 // src/settings.tsx
 import { App, PluginSettingTab, Setting } from "obsidian";
-import type MyPlugin from "./main";
+import type ImageUploaderPlugin from "./main";
 
 export interface ImageUploaderSettings {
   ftpHost: string;
   ftpUser: string;
-  ftpRemotePath: string; // e.g. /public_html/xxxxxxImages
-  baseUrl: string;       // e.g. https://xxxxxxx.ca/Images
-  localFolder: string;   // e.g. Images
+  /** Optional: if blank, you'll be prompted at runtime. WARNING: stored unencrypted in data.json. */
+  ftpPassword?: string;
+  ftpRemotePath: string; // relative to login dir, no leading slash
+  baseUrl: string;       // public base URL (no trailing slash)
+  localFolder: string;   // typically "Images"
 }
 
 export const DEFAULT_SETTINGS: ImageUploaderSettings = {
   ftpHost: "",
   ftpUser: "",
-  ftpRemotePath: "",
-  baseUrl: "",
-  localFolder: "Images", 
+  ftpPassword: "", // blank by default -> prompt at runtime
+  ftpRemotePath: "Obsidian-Notes/Images",
+  baseUrl: "https://example.com/Obsidian-Notes/Images",
+  localFolder: "Images",
 };
 
 export class ImageUploaderSettingTab extends PluginSettingTab {
-  plugin: MyPlugin;
-  constructor(app: App, plugin: MyPlugin) { super(app, plugin); this.plugin = plugin; }
+  plugin: ImageUploaderPlugin;
+
+  constructor(app: App, plugin: ImageUploaderPlugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
 
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Obsidian Image Uploader (FTP/FTPS)" });
 
-    new Setting(containerEl).setName("FTP host")
-      .addText(t => t.setValue(this.plugin.settings.ftpHost)
-        .onChange(async v => { this.plugin.settings.ftpHost = v; await this.plugin.saveSettings(); }));
+    containerEl.createEl("h2", { text: "Obsidian Image Uploader (FTP) — Settings" });
 
-    new Setting(containerEl).setName("FTP username")
-      .addText(t => t.setValue(this.plugin.settings.ftpUser)
-        .onChange(async v => { this.plugin.settings.ftpUser = v; await this.plugin.saveSettings(); }));
+    new Setting(containerEl)
+      .setName("FTP host")
+      .setDesc("e.g., ftp.beens.ca")
+      .addText((t) =>
+        t.setPlaceholder("ftp.example.com")
+          .setValue(this.plugin.settings.ftpHost || "")
+          .onChange(async (v) => {
+            this.plugin.settings.ftpHost = v.trim();
+            await this.plugin.saveSettings();
+          }),
+      );
 
-    // Password intentionally NOT stored. We'll prompt at upload time.
+    new Setting(containerEl)
+      .setName("FTP username")
+      .addText((t) =>
+        t.setPlaceholder("user@example.com")
+          .setValue(this.plugin.settings.ftpUser || "")
+          .onChange(async (v) => {
+            this.plugin.settings.ftpUser = v.trim();
+            await this.plugin.saveSettings();
+          }),
+      );
 
-    new Setting(containerEl).setName("Remote base path")
+    new Setting(containerEl)
+      .setName("FTP password (optional)")
+      .setDesc("If left blank, you’ll be prompted each time. WARNING: stored in plaintext in .obsidian/plugins/.../data.json.")
+      .addText((t) => {
+        t.inputEl.type = "password";
+        t.setPlaceholder("(leave blank to be prompted)")
+          .setValue(this.plugin.settings.ftpPassword || "")
+          .onChange(async (v) => {
+            this.plugin.settings.ftpPassword = v; // keep as-is; empty means prompt later
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("Remote base path")
       .setDesc("Relative to FTP login folder (no leading slash), e.g., Obsidian-Notes/Images")
-      .addText(t => t.setValue(this.plugin.settings.ftpRemotePath)
-        .onChange(async v => { this.plugin.settings.ftpRemotePath = v; await this.plugin.saveSettings(); }));
+      .addText((t) =>
+        t.setPlaceholder("Obsidian-Notes/Images")
+          .setValue(this.plugin.settings.ftpRemotePath || "")
+          .onChange(async (v) => {
+            this.plugin.settings.ftpRemotePath = v.replace(/^\/+/, "").trim();
+            await this.plugin.saveSettings();
+          }),
+      );
 
-    new Setting(containerEl).setName("Public base URL")
-      .setDesc("e.g., https://beens.ca/peter/Obsidian-Notes/Images")
-      .addText(t => t.setValue(this.plugin.settings.baseUrl)
-        .onChange(async v => { this.plugin.settings.baseUrl = v; await this.plugin.saveSettings(); }));
+    new Setting(containerEl)
+      .setName("Public base URL")
+      .setDesc("Used to build final image URLs. No trailing slash.")
+      .addText((t) =>
+        t.setPlaceholder("https://example.com/Obsidian-Notes/Images")
+          .setValue(this.plugin.settings.baseUrl || "")
+          .onChange(async (v) => {
+            this.plugin.settings.baseUrl = v.replace(/\/+$/, "");
+            await this.plugin.saveSettings();
+          }),
+      );
 
-    new Setting(containerEl).setName("Local Images folder (vault root)")
-      .addText(t => t.setValue(this.plugin.settings.localFolder)
-        .onChange(async v => { this.plugin.settings.localFolder = v || "Images"; await this.plugin.saveSettings(); }));
+    new Setting(containerEl)
+      .setName("Local images folder")
+      .setDesc("Folder in your vault to scan for images.")
+      .addText((t) =>
+        t.setPlaceholder("Images")
+          .setValue(this.plugin.settings.localFolder || "Images")
+          .onChange(async (v) => {
+            this.plugin.settings.localFolder = v.replace(/^\/+|\/+$/g, "");
+            await this.plugin.saveSettings();
+          }),
+      );
   }
 }

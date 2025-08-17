@@ -1,111 +1,104 @@
 // src/main.ts
-import { App, Plugin, Notice, Modal, Setting as UISetting } from "obsidian";
+import { App, Plugin, Notice, Modal } from "obsidian";
 import {
   ImageUploaderSettingTab,
   DEFAULT_SETTINGS,
   ImageUploaderSettings,
 } from "./settings";
-import { buildPlan, uploadFTPS, dryRunWriteReport } from "./uploader";
+import { buildPlan, dryRunWriteReport, uploadFTPS } from "./uploader";
 import { rewriteLinks } from "./rewriter";
 import { verifyAndArchiveLocalImages } from "./cleanup";
 
-/** Fill this when you have the repo URL */
-const REPO_URL = ""; // e.g., "https://github.com/pbeens/obsidian-image-uploader-ftp"
+/** Repo link for About dialog */
+const REPO_URL = "https://github.com/pbeens/Obsidian-Image-Uploader-FTP";
 
-/** Quick sanity checks for required settings */
+/** Basic validation */
 function validateSettings(s: ImageUploaderSettings): string | null {
   if (!s.ftpHost?.trim()) return "FTP host is empty.";
   if (!s.ftpUser?.trim()) return "FTP username is empty.";
   if (!s.ftpRemotePath?.trim()) return "Remote base path is empty.";
   if (!s.baseUrl?.trim()) return "Public base URL is empty.";
-  if (!s.localFolder?.trim()) return "Local folder is empty.";
+  if (!s.localFolder?.trim()) return "Local images folder is empty.";
   return null;
 }
 
-/** Simple password prompt (not persisted) */
+/** Minimal password prompt (used only when no stored password) */
 class PasswordPromptModal extends Modal {
   private onSubmit: (pwd: string) => void;
   private value = "";
   private heading = "FTP Password";
-  private ctaText = "Continue";
+  private cta = "Continue";
 
-  constructor(app: App, onSubmit: (pwd: string) => void, heading?: string, ctaText?: string) {
+  constructor(app: App, onSubmit: (pwd: string) => void, heading?: string, cta?: string) {
     super(app);
     this.onSubmit = onSubmit;
     if (heading) this.heading = heading;
-    if (ctaText) this.ctaText = ctaText;
+    if (cta) this.cta = cta;
   }
+
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h2", { text: this.heading });
 
-    new UISetting(contentEl)
-      .setName("Password")
-      .addText((t) => {
-        t.inputEl.type = "password";
-        t.onChange((v) => (this.value = v));
-        t.inputEl.focus();
-      });
+    const row = contentEl.createEl("div", { cls: "setting-item" });
+    const name = row.createEl("div", { cls: "setting-item-name" });
+    name.setText("Password");
+    const control = row.createEl("div", { cls: "setting-item-control" });
+    const input = control.createEl("input", { type: "password" });
+    input.focus();
+    input.addEventListener("input", () => (this.value = input.value));
 
-    new UISetting(contentEl)
-      .addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()))
-      .addButton((b) =>
-        b.setCta().setButtonText(this.ctaText).onClick(() => {
-          const v = this.value ?? "";
-          this.close();
-          this.onSubmit(v);
-        }),
-      );
+    const btns = contentEl.createEl("div", { cls: "setting-item-control" });
+    const cancel = btns.createEl("button", { text: "Cancel" });
+    cancel.addEventListener("click", () => this.close());
+    const ok = btns.createEl("button", { text: this.cta, cls: "mod-cta" });
+    ok.addEventListener("click", () => {
+      const v = this.value ?? "";
+      this.close();
+      this.onSubmit(v);
+    });
   }
+
   onClose() { this.contentEl.empty(); }
+}
+
+/** Use stored password if present; otherwise prompt */
+async function getPassword(app: App, settings: ImageUploaderSettings, heading: string, cta: string) {
+  const stored = (settings.ftpPassword ?? "").trim();
+  if (stored) return stored;
+  return await new Promise<string>((resolve) => {
+    new PasswordPromptModal(app, resolve, heading, cta).open();
+  });
 }
 
 /** About dialog */
 class AboutModal extends Modal {
-  private plugin: ImageUploaderPlugin;
-  constructor(app: App, plugin: ImageUploaderPlugin) {
-    super(app);
-    this.plugin = plugin;
-  }
+  constructor(app: App) { super(app); }
   onOpen() {
     const { contentEl } = this;
     contentEl.empty();
 
-    const title = contentEl.createEl("h2", { text: "Obsidian Image Uploader (FTP) — About" });
-    title.style.marginBottom = "0.5rem";
+    const version = (this.app as any)?.plugins?.plugins?.["obsidian-image-uploader-ftp"]?.manifest?.version
+      ?? (this.app as any)?.plugins?.manifest?.version
+      ?? "0.0.0";
 
-    const meta = contentEl.createDiv();
-    const year = new Date().getFullYear();
-    const version = this.plugin.manifest?.version ?? "0.0.0";
-    meta.createEl("div", { text: `Version: ${version}` });
-    meta.createEl("div", { text: `Author: Peter Beens` });
-    meta.createEl("div", { text: `© ${year} Peter Beens — MIT License` });
+    contentEl.createEl("h2", { text: "Obsidian Image Uploader (FTP) — About" });
+    contentEl.createEl("div", { text: `Version: ${version}` });
+    contentEl.createEl("div", { text: "Author: Peter Beens" });
+    contentEl.createEl("div", { text: "License: MIT" });
+    contentEl.createEl("a", { text: "GitHub Repository", href: REPO_URL });
 
-    const desc = contentEl.createEl("p", {
-      text:
-        "Uploads images from your vault’s Images/ folder to your FTP host using hash-based names, " +
-        "then rewrites your notes to reference the hosted URLs. Includes a verified archive command " +
-        "to move local copies to Images/_uploaded after confirming remote presence.",
-    });
+    const p = contentEl.createEl("p");
+    p.setText(
+      "Uploads images from your Images/ folder to your FTP host using hash-based filenames, " +
+      "then rewrites notes to use hosted URLs. A verify & archive command safely moves local copies to Images/_uploaded."
+    );
 
-    if (REPO_URL) {
-      const linkRow = contentEl.createDiv();
-      linkRow.createEl("a", { text: "GitHub Repository", href: REPO_URL });
-    }
-
-    const docs = contentEl.createEl("p", {
-      text:
-        "Tip: run a Dry Run first to review planned filenames and URLs. After a successful upload " +
-        "and rewrite, use Verify & Archive to safely move local copies into Images/_uploaded.",
-    });
-
-    new UISetting(contentEl)
-      .addButton((b) => b.setButtonText("Close").onClick(() => this.close()));
+    const close = contentEl.createEl("button", { text: "Close", cls: "mod-cta" });
+    close.addEventListener("click", () => this.close());
   }
-  onClose() {
-    this.contentEl.empty();
-  }
+  onClose() { this.contentEl.empty(); }
 }
 
 export default class ImageUploaderPlugin extends Plugin {
@@ -115,14 +108,14 @@ export default class ImageUploaderPlugin extends Plugin {
     await this.loadSettings();
     this.addSettingTab(new ImageUploaderSettingTab(this.app, this));
 
-    // About (replaces the old "Hello" command)
+    // About
     this.addCommand({
       id: "images-about",
       name: "About: Obsidian Image Uploader (FTP)",
-      callback: () => new AboutModal(this.app, this).open(),
+      callback: () => new AboutModal(this.app).open(),
     });
 
-    // Dry run: write DRYRUN.txt (hash-based names), optional server existence check
+    // Dry run: build plan and write dryrun.log; auto-uses stored password for server check
     this.addCommand({
       id: "images-dry-run",
       name: "Images: Dry run (plan uploads)",
@@ -140,34 +133,52 @@ export default class ImageUploaderPlugin extends Plugin {
           preserveSubfolders: true,
         });
 
-        // Ask if you want server existence checks (optional password)
-        let password: string | undefined = undefined;
-        await new Promise<void>((resolve) => {
-          new (class AskPwd extends Modal {
-            pwd = "";
-            constructor(app: App) { super(app); }
-            onOpen() {
-              const { contentEl } = this;
-              contentEl.empty();
-              contentEl.createEl("h2", { text: "Dry run: check server for existing files?" });
-              new UISetting(contentEl)
-                .setName("Enter FTP password to check server (optional)")
-                .setDesc("Leave blank to skip server check; STATUS will be UNKNOWN.")
-                .addText(t => { t.inputEl.type = "password"; t.onChange(v => this.pwd = v); });
-
-              new UISetting(contentEl)
-                .addButton(b => b.setButtonText("Skip check").onClick(() => { this.close(); resolve(); }))
-                .addButton(b => b.setCta().setButtonText("Check server").onClick(() => {
-                  password = this.pwd || undefined;
-                  this.close();
-                  resolve();
-                }));
-            }
-            onClose() { this.contentEl.empty(); }
-          })(this.app).open();
-        });
+        // Use saved password if present; blank = skip server check
+        const stored = (this.settings.ftpPassword ?? "").trim();
+        const pwd = stored.length > 0 ? stored : undefined;
 
         await dryRunWriteReport(
+          this.app,
+          plan,
+          {
+            ftpHost: this.settings.ftpHost,
+            ftpUser: this.settings.ftpUser,
+            ftpRemotePath: this.settings.ftpRemotePath,
+            baseUrl: this.settings.baseUrl,
+            localFolder: this.settings.localFolder || "Images",
+            preserveSubfolders: true,
+          },
+          pwd
+        );
+
+        new Notice(`Dry run complete: wrote dryrun.log (${plan.length} images).`);
+      },
+    });
+
+    // Upload & rewrite: uses stored password if present; otherwise prompts
+    this.addCommand({
+      id: "images-upload-and-rewrite",
+      name: "Images: Upload & rewrite links",
+      callback: async () => {
+        const err = validateSettings(this.settings);
+        if (err) { new Notice(`Cannot run: ${err}`); return; }
+
+        new Notice("Scanning Images/ and building plan…");
+        const plan = await buildPlan(this.app, {
+          ftpHost: this.settings.ftpHost,
+          ftpUser: this.settings.ftpUser,
+          ftpRemotePath: this.settings.ftpRemotePath,
+          baseUrl: this.settings.baseUrl,
+          localFolder: this.settings.localFolder || "Images",
+          preserveSubfolders: true,
+        });
+        if (plan.length === 0) { new Notice("No images found in your Images/ folder."); return; }
+
+        const password = await getPassword(this.app, this.settings, "FTP Password", "Upload");
+        if (!password) { new Notice("Upload cancelled (no password)."); return; }
+
+        new Notice(`Uploading ${plan.length} image(s)…`);
+        const up = await uploadFTPS(
           this.app,
           plan,
           {
@@ -181,68 +192,18 @@ export default class ImageUploaderPlugin extends Plugin {
           password
         );
 
-        new Notice(`Dry run complete: wrote DRYRUN.txt (${plan.length} images).`);
+        new Notice("Rewriting links across notes…");
+        const linkMap = plan.map((p) => ({
+          localKey: `${(this.settings.localFolder || "Images").replace(/^[\\/]+|[\\/]+$/g, "")}/${p.localRelPath}`,
+          url: p.publicUrl,
+        }));
+        const rw = await rewriteLinks(this.app, linkMap);
+
+        new Notice(`Done: uploaded ${up.uploaded} (skipped ${up.skipped}); updated ${rw.notesUpdated} note(s). See rewrite.log for details.`);
       },
     });
 
-    // Upload (hash-based) & rewrite: prompts for password, with phase feedback
-    this.addCommand({
-      id: "images-upload-and-rewrite",
-      name: "Images: Upload & rewrite links",
-      callback: async () => {
-        try {
-          const err = validateSettings(this.settings);
-          if (err) { new Notice(`Cannot run: ${err}`); return; }
-
-          new Notice("Scanning Images/ and building plan…");
-          const plan = await buildPlan(this.app, {
-            ftpHost: this.settings.ftpHost,
-            ftpUser: this.settings.ftpUser,
-            ftpRemotePath: this.settings.ftpRemotePath,
-            baseUrl: this.settings.baseUrl,
-            localFolder: this.settings.localFolder || "Images",
-            preserveSubfolders: true,
-          });
-
-          if (plan.length === 0) { new Notice("No images found in your /Images folder."); return; }
-
-          const password = await new Promise<string>((resolve) => {
-            new PasswordPromptModal(this.app, resolve).open();
-          });
-          if (!password) { new Notice("Upload cancelled (no password)."); return; }
-
-          new Notice(`Uploading ${plan.length} image(s) to ${this.settings.ftpRemotePath}…`);
-          const up = await uploadFTPS(
-            this.app,
-            plan,
-            {
-              ftpHost: this.settings.ftpHost,
-              ftpUser: this.settings.ftpUser,
-              ftpRemotePath: this.settings.ftpRemotePath,
-              baseUrl: this.settings.baseUrl,
-              localFolder: this.settings.localFolder || "Images",
-              preserveSubfolders: true,
-            },
-            password
-          );
-
-          new Notice("Rewriting links across notes…");
-          const linkMap = plan.map((p) => ({
-            // local reference -> final hashed URL
-            localKey: `${(this.settings.localFolder || "Images").replace(/^[\\/]+|[\\/]+$/g, "")}/${p.localRelPath}`,
-            url: p.publicUrl,
-          }));
-          const rw = await rewriteLinks(this.app, linkMap);
-
-          new Notice(`Done: uploaded ${up.uploaded} (skipped ${up.skipped}); updated ${rw.notesUpdated} note(s).`);
-        } catch (e: any) {
-          console.error(e);
-          new Notice(`Upload failed: ${e?.message ?? e}`);
-        }
-      },
-    });
-
-    // Verify & Archive: only move local images that are confirmed present on the server
+    // Verify & archive: uses stored password if present; otherwise prompts
     this.addCommand({
       id: "images-verify-and-archive",
       name: "Images: Verify & archive local copies to Images/_uploaded",
@@ -250,14 +211,7 @@ export default class ImageUploaderPlugin extends Plugin {
         const err = validateSettings(this.settings);
         if (err) { new Notice(`Cannot run: ${err}`); return; }
 
-        const password = await new Promise<string>((resolve) => {
-          new PasswordPromptModal(
-            this.app,
-            resolve,
-            "FTP Password (for verification)",
-            "Verify & Archive"
-          ).open();
-        });
+        const password = await getPassword(this.app, this.settings, "FTP Password (for verification)", "Verify & Archive");
         if (!password) { new Notice("Archive cancelled (no password)."); return; }
 
         new Notice("Verifying remote files and archiving local copies…");

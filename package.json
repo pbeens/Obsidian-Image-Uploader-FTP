@@ -1,6 +1,6 @@
 {
   "name": "obsidian-image-uploader-ftp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Obsidian plugin: upload /Images via SFTP/FTPS and rewrite links to HTTPS.",
   "license": "MIT",
   "type": "module",
