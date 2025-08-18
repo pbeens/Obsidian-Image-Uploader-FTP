@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-image-uploader-ftp",
+  "name": "Obsidian Image Uploader (FTP/SFTP)",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "On command, uploads images from the vault's /Images folder to your server via SFTP/FTPS and rewrites links to HTTPS (e.g., https://beens.ca/peter/Obsidian-Notes/Images/...). Keeps sensitive images in a separate folder that stays in Obsidian Sync.",
+  "author": "Peter Beens",
+  "authorUrl": "https://beens.ca",
+  "isDesktopOnly": true
+}
