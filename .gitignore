@@ -4,9 +4,6 @@ node_modules/
 
 # --- Build outputs (Obsidian plugin bundle) ---
 # Commit TS/TSX sources only; build artifacts are generated for releases.
-main.js
-manifest.json
-styles.css
 dist/
 build/
 .esbuild/
@@ -78,4 +75,3 @@ $RECYCLE.BIN/
 *.bak
 *.orig
 *.map
-*.zip
