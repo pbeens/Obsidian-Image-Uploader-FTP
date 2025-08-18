@@ -1,14 +1,13 @@
 # Obsidian Image Uploader FTP
 
-This plugin provides a simple way to publish images from your Obsidian vault to a web-accessible FTP/SFTP location. Any image placed inside the vault’s configured `Images` folder can be uploaded on command to a configured FTP or SFTP server. Once uploaded, the plugin automatically updates all links inside your notes so they point to the hosted versions under your chosen subdomain (for example, `https://assets.example.com/<vault-name>/Images/...`).
+This plugin provides a simple way to publish images from your Obsidian vault to a web-accessible FTP location. Any image placed inside the vault’s configured `Images` folder can be uploaded on command to a configured FTP server. Once uploaded, the plugin automatically updates all links inside your notes so they point to the hosted versions under your chosen subdomain (for example, `https://assets.example.com/<vault-name>/Images/...`).
 
 ## Features
 
-* Upload images directly from your vault’s `Images` folder to an FTP or SFTP server.
+* Upload images directly from your vault’s `Images` folder to an FTP server.
 * Automatically replace local Markdown links with hosted URLs.
 * Archive uploaded images into a local `_uploaded` subfolder to keep your vault tidy.
 * Supports prompting for a password at runtime if none is saved in settings.
-* Works with both FTP and SFTP.
 * Configurable image folder path.
 
 ## Installation
@@ -36,12 +35,10 @@ There are two ways to install the plugin:
 
 In Obsidian, go to **Settings → Image Uploader FTP** and configure:
 
-* **Host**: FTP/SFTP server hostname.
-* **Port**: Port number (21 for FTP, 22 for SFTP).
-* **Username**: FTP/SFTP account name.
+* **Host**: FTP server hostname.
+* **Username**: FTP account name.
 * **Password**: (Optional) Saved in plain text. If left blank, the plugin will prompt for a password at upload time.
-* **Protocol**: Choose FTP or SFTP.
-* **Remote base path**: Path (**relative to** your FTP/SFTP account’s home directory) where images will be stored.
+* **Remote base path**: Path (**relative to** your FTP account’s home directory) where images will be stored.
 * **Subdomain**: Base URL used to rewrite links (e.g., `https://assets.example.com`).
 * **Image Folder Path**: The path to the folder containing your images, relative to the vault root (default: `Images`).
 
@@ -77,7 +74,7 @@ The `/src` folder contains the plugin’s core logic, organized into focused mod
 
 * **main.ts** – Entry point; registers commands, settings, and integrates with Obsidian.
 * **settings.tsx** – Defines the settings tab UI for configuring host, path, subdomain, etc.
-* **uploader.ts** – Handles FTP/SFTP connections, uploads images, and returns results.
+* **uploader.ts** – Handles FTP connections, uploads images, and returns results.
 * **rewriter.ts** – Updates Markdown files, rewriting local image links to hosted URLs.
 * **cleanup.ts** – Manages the archiving process, verifying uploads and moving images into `_uploaded`.
 * **utils.ts** – Shared helper functions (string/path normalization, hashing, logging, etc.).
@@ -85,8 +82,8 @@ The `/src` folder contains the plugin’s core logic, organized into focused mod
 ## Compatibility
 
 * Requires Obsidian v1.5.0 or newer.
-* Tested on Windows and macOS.
-* Compatible with FTP and SFTP servers.
+* Tested on Windows only so far. Please let me know if it works on other platforms.
+
 
 ## Versioning
 
