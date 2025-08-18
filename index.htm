@@ -1,0 +1,47 @@
+<!--
+  This default.htm is a simple placeholder page.
+  Its only purpose is to display a neutral message ("Nothing to see here, move along")
+  when someone browses directly to the root of your FTP-uploaded images folder.
+  This prevents visitors from seeing a directory listing and keeps the folder tidy.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Nothing to see here</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Prevent indexing -->
+  <meta name="robots" content="noindex, nofollow" />
+  <style>
+    :root { color-scheme: light dark; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      line-height: 1.4;
+    }
+    .box {
+      text-align: center;
+      opacity: 0.85;
+      padding: 1.5rem 2rem;
+      border-radius: 12px;
+      border: 1px solid rgba(127,127,127,0.3);
+    }
+    h1 {
+      margin: 0 0 .25rem 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    p { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="box" role="status" aria-live="polite">
+    <h1>Nothing to see here.</h1>
+    <p>Move along.</p>
+  </div>
+</body>
+</html>
